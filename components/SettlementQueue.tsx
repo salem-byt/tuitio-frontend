@@ -27,9 +27,8 @@ export async function SettlementQueue({ due }: { due: DueTerm[] }) {
         <div>
           <h2 className="text-lg font-medium">Ready to settle</h2>
           <p className="mt-1 max-w-2xl text-sm text-neutral-400">
-            These terms have been attested and their dispute windows have closed,
-            so the escrowed funds are owed to the institution. Anyone can release
-            them — settling is permissionless.
+            These terms have been attested and their dispute windows have closed, so the escrowed
+            funds are owed to the institution. Anyone can release them — settling is permissionless.
           </p>
         </div>
         <SweepDueButton initialDueGrantIds={dueGrantIds} />
@@ -37,8 +36,7 @@ export async function SettlementQueue({ due }: { due: DueTerm[] }) {
 
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed border-neutral-800 px-4 py-6 text-sm text-neutral-500">
-          Nothing is due right now. Attested terms appear here once their dispute
-          window closes.
+          Nothing is due right now. Attested terms appear here once their dispute window closes.
         </p>
       ) : (
         <ul className="space-y-2">
@@ -58,9 +56,7 @@ export async function SettlementQueue({ due }: { due: DueTerm[] }) {
                 <span className="text-neutral-500">·</span>
                 <span className="text-neutral-400">
                   to{" "}
-                  <span className="font-mono text-neutral-300">
-                    {shortAddress(d.institution)}
-                  </span>
+                  <span className="font-mono text-neutral-300">{shortAddress(d.institution)}</span>
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

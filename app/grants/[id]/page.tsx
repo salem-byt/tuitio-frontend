@@ -7,11 +7,7 @@ import { GrantActions } from "@/components/GrantActions";
 
 export const dynamic = "force-dynamic";
 
-export default async function GrantDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function GrantDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const grantId = Number(id);
   if (!Number.isInteger(grantId) || grantId < 0) notFound();
@@ -46,21 +42,15 @@ export default async function GrantDetail({
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-          <div className="font-mono text-lg">
-            {formatTokenAmount(total, token)}
-          </div>
+          <div className="font-mono text-lg">{formatTokenAmount(total, token)}</div>
           <div className="mt-1 text-xs text-neutral-400">Total committed</div>
         </div>
         <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-          <div className="font-mono text-lg">
-            {formatTokenAmount(released, token)}
-          </div>
+          <div className="font-mono text-lg">{formatTokenAmount(released, token)}</div>
           <div className="mt-1 text-xs text-neutral-400">Settled so far</div>
         </div>
         <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-          <div className="font-mono text-lg">
-            {formatTokenAmount(grant.locked_amount, token)}
-          </div>
+          <div className="font-mono text-lg">{formatTokenAmount(grant.locked_amount, token)}</div>
           <div className="mt-1 text-xs text-neutral-400">Still in escrow</div>
         </div>
       </section>
@@ -76,7 +66,11 @@ export default async function GrantDetail({
         </div>
         <div className="flex justify-between">
           <span className="text-neutral-400">Institution</span>
-          <span>{institution ? `${institution.name} (${institution.country})` : shortAddress(grant.institution, 8)}</span>
+          <span>
+            {institution
+              ? `${institution.name} (${institution.country})`
+              : shortAddress(grant.institution, 8)}
+          </span>
         </div>
         <div className="flex justify-between">
           <span className="text-neutral-400">Token</span>

@@ -37,8 +37,7 @@ export function CreateGrantForm() {
   }, []);
 
   const perTermSmallest = toSmallestUnit(termAmount || "0", token);
-  const totalSmallest =
-    Number(perTermSmallest) * Math.max(0, Number(termsTotal) || 0);
+  const totalSmallest = Number(perTermSmallest) * Math.max(0, Number(termsTotal) || 0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,10 +46,7 @@ export function CreateGrantForm() {
     setError(null);
     setSuccess(null);
     try {
-      const client = await escrowClient(
-        address,
-        freighterSigner(env.networkPassphrase, address),
-      );
+      const client = await escrowClient(address, freighterSigner(env.networkPassphrase, address));
       const tx = await client.create_grant({
         sponsor: address,
         beneficiary,
@@ -80,8 +76,8 @@ export function CreateGrantForm() {
   if (!address) {
     return (
       <p className="text-sm text-neutral-400">
-        Connect a Freighter wallet to fund a grant. The wallet must hold the
-        tuition token ({token.name} — {token.symbol}).
+        Connect a Freighter wallet to fund a grant. The wallet must hold the tuition token (
+        {token.name} — {token.symbol}).
       </p>
     );
   }
@@ -93,7 +89,12 @@ export function CreateGrantForm() {
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label className="mb-1 block text-xs text-neutral-400">Institution (verified)</label>
-        <select value={institution} onChange={(e) => setInstitution(e.target.value)} className={input} required>
+        <select
+          value={institution}
+          onChange={(e) => setInstitution(e.target.value)}
+          className={input}
+          required
+        >
           {institutions.length === 0 && <option value="">No verified institutions</option>}
           {institutions.map((i) => (
             <option key={i.address} value={i.address}>
@@ -112,8 +113,8 @@ export function CreateGrantForm() {
           required
         />
         <p className="mt-1 text-[11px] text-neutral-500">
-          The student can never withdraw the funds — only the institution&apos;s
-          registered payout address receives tuition.
+          The student can never withdraw the funds — only the institution&apos;s registered payout
+          address receives tuition.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -146,10 +147,8 @@ export function CreateGrantForm() {
       </div>
       <div className="rounded-md bg-neutral-900/70 p-3 text-sm">
         Total commitment:{" "}
-        <span className="font-mono">
-          {formatTokenAmount(totalSmallest, token)}
-        </span>{" "}
-        transfers into escrow now.
+        <span className="font-mono">{formatTokenAmount(totalSmallest, token)}</span> transfers into
+        escrow now.
         <div className="text-[11px] text-neutral-500">
           Per term: {formatTokenAmount(Number(perTermSmallest), token)}
         </div>

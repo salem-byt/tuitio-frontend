@@ -1,9 +1,10 @@
-import Link from "next/link";
 import type { DueTerm } from "@/lib/api";
 import { formatTimestamp, shortAddress } from "@/lib/format";
 import { getTokenMetadata } from "@/lib/token";
 import { SweepDueButton } from "./SweepDueButton";
+import { EmptyState } from "./EmptyState";
 import { CopyButton } from "./CopyButton";
+import { GrantLink } from "./GrantLink";
 import { TokenAmount } from "./TokenAmount";
 
 // The settlement queue: every grant whose current term is releasable right now.
@@ -29,17 +30,20 @@ export async function SettlementQueue({ due }: { due: DueTerm[] }) {
         <div>
           <h2 className="text-lg font-medium">Ready to settle</h2>
           <p className="mt-1 max-w-2xl text-sm text-neutral-400">
-            These terms have been attested and their dispute windows have closed, so the escrowed
-            funds are owed to the institution. Anyone can release them — settling is permissionless.
+            These terms have been attested and their dispute windows have closed,
+            so the escrowed funds are owed to the institution. Anyone can release
+            them — settling is permissionless.
           </p>
         </div>
         <SweepDueButton initialDueGrantIds={dueGrantIds} />
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-800 px-4 py-6 text-sm text-neutral-500">
-          Nothing is due right now. Attested terms appear here once their dispute window closes.
-        </p>
+        <EmptyState
+          icon="⏳"
+          title="Nothing is due right now"
+          description="A term appears here once an institution has attested it and the sponsor's dispute window has closed. When one does, anyone can release the funds."
+        />
       ) : (
         <ul className="space-y-2">
           {rows.map(({ due: d, token }) => (
@@ -48,17 +52,19 @@ export async function SettlementQueue({ due }: { due: DueTerm[] }) {
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3"
             >
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-                <Link
-                  href={`/grants/${d.grant_id}`}
+                <GrantLink
+                  grantId={d.grant_id}
                   className="font-medium text-neutral-100 underline-offset-2 hover:underline"
                 >
                   Grant #{d.grant_id}
-                </Link>
+                </GrantLink>
                 <span className="text-neutral-400">term {d.term_index + 1}</span>
                 <span className="text-neutral-500">·</span>
                 <span className="inline-flex items-center gap-1 text-neutral-400">
                   to{" "}
-                  <span className="font-mono text-neutral-300">{shortAddress(d.institution)}</span>
+                  <span className="font-mono text-neutral-300">
+                    {shortAddress(d.institution)}
+                  </span>
                   <CopyButton value={d.institution} label="Copy institution address" />
                 </span>
               </div>

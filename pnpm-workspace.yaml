@@ -2,7 +2,11 @@ allowBuilds:
   esbuild: true
   sharp: false
   unrs-resolver: false
+# Force a patched axios (GHSA-6746-99mh-37fc): @stellar/stellar-sdk pins a
+# vulnerable 1.x; override to the patched 1.23.0. Mirrors package.json "overrides"
+# for npm. Remove once stellar-sdk ships a patched axios.
 minimumReleaseAgeExclude:
+  - axios@1.23.0
   - "@storybook/addon-a11y@11.0.7"
   - "@storybook/addon-docs@11.0.7"
   - "@storybook/builder-vite@11.0.7"
@@ -12,3 +16,5 @@ minimumReleaseAgeExclude:
   - eslint-plugin-storybook@11.0.7
   - storybook@11.0.7
   - vite-plugin-storybook-nextjs@11.0.7
+overrides:
+  axios: 1.23.0

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useWallet } from "./WalletProvider";
+import { EmptyState } from "./EmptyState";
 import { GrantCard, useRoleGrants } from "./RoleGrants";
 import { SearchInput } from "./SearchInput";
 import { useTokenMetadataMap } from "./useTokenMetadata";
@@ -12,14 +13,18 @@ import { formatTokenTotals } from "@/lib/token";
 export function SponsorPortfolio() {
   const { address, connect, connecting } = useWallet();
   const { rows, error } = useRoleGrants("sponsor", address);
-  const metadataByToken = useTokenMetadataMap((rows ?? []).map((r) => r.grant.token));
+  const metadataByToken = useTokenMetadataMap(
+    (rows ?? []).map((r) => r.grant.token),
+  );
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 300);
 
   if (!address) {
     return (
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-6">
-        <p className="text-sm text-neutral-400">Connect your wallet to see the grants you fund.</p>
+        <p className="text-sm text-neutral-400">
+          Connect your wallet to see the grants you fund.
+        </p>
         <button
           onClick={connect}
           disabled={connecting}
@@ -36,15 +41,15 @@ export function SponsorPortfolio() {
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-6">
-        <p className="text-sm text-neutral-400">This wallet has not funded any grants yet.</p>
-        <a
-          href="/sponsor"
-          className="mt-3 inline-block rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
-        >
-          Fund your first grant
-        </a>
-      </div>
+      <EmptyState
+        icon="💸"
+        title="You haven't funded any grants yet"
+        description="When you fund a student's tuition into escrow it shows up here, along with the dispute window on every attested term."
+        actions={[
+          { href: "/sponsor", label: "Fund your first grant" },
+          { href: "/institutions", label: "Find an institution", variant: "secondary" },
+        ]}
+      />
     );
   }
 
@@ -58,7 +63,9 @@ export function SponsorPortfolio() {
   }));
   // A term the institution has claimed but that has not yet released is the
   // only thing a sponsor can still act on.
-  const openClaims = rows.filter((r) => r.terms[r.grant.next_term]?.status === "attested").length;
+  const openClaims = rows.filter(
+    (r) => r.terms[r.grant.next_term]?.status === "attested",
+  ).length;
 
   const visibleRows = rows.filter((r) => grantMatches(r.grant, debouncedQuery));
 
@@ -66,8 +73,14 @@ export function SponsorPortfolio() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Grants" value={String(rows.length)} />
-        <Stat label="Total committed" value={formatTokenTotals(committedItems, metadataByToken)} />
-        <Stat label="Still in escrow" value={formatTokenTotals(escrowedItems, metadataByToken)} />
+        <Stat
+          label="Total committed"
+          value={formatTokenTotals(committedItems, metadataByToken)}
+        />
+        <Stat
+          label="Still in escrow"
+          value={formatTokenTotals(escrowedItems, metadataByToken)}
+        />
         <Stat label="Open claims" value={String(openClaims)} />
       </div>
 

@@ -83,6 +83,13 @@ describe("CommandPalette (#161)", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it("ignores Cmd/Ctrl+K when unexpected modifiers are held", () => {
+    render(<CommandPalette />);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, altKey: true });
+    fireEvent.keyDown(window, { key: "k", metaKey: true, shiftKey: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("fuzzy-searches grants and navigates with Enter", async () => {
     render(<CommandPalette />);
     fireEvent.keyDown(window, { key: "k", metaKey: true });

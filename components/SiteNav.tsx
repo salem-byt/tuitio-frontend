@@ -12,6 +12,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { WalletButton } from "./WalletButton";
+import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { useWalletRoles } from "./useWalletRoles";
 import { visibleNavItems } from "@/lib/nav";
 
@@ -98,7 +99,10 @@ export function SiteNav() {
             ))}
           </div>
         </div>
-        <WalletButton />
+        <div className="flex items-center gap-2">
+          <KeyboardShortcuts />
+          <WalletButton />
+        </div>
       </div>
 
       <ul

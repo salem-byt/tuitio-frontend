@@ -30,6 +30,7 @@ Conventions:
 | `GrantsList` | Client | Filterable, sortable, searchable grant list |
 | `InstitutionDashboard` | Client | Institution view: status, owed totals, attest actions |
 | `InstitutionsList` | Client | Searchable list of registered institutions |
+| `KeyboardShortcuts` | Client | Global G-chords, `?` help overlay, and accessible shortcut trigger |
 | `LiveActivityFeed` | Client | SSE-backed live wrapper around `ActivityFeed` |
 | `RoleGrants` | Client hook + components | Shared sponsor/institution grant loading and cards |
 | `SearchInput` | Client | Controlled search input |

@@ -9,4 +9,11 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - axios@1.23.0
 overrides:
+  # Security bumps for transitive advisories flagged by `pnpm audit` and Trivy.
   axios: 1.23.0
+  brace-expansion@<1.1.20: 1.1.20
+  brace-expansion@>=4.0.0 <5.0.11: 5.0.11
+  cross-spawn: 7.1.1
+  source-map-js: 1.2.2
+  vite: 7.3.8
+  zod: 4.6.6

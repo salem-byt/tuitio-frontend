@@ -1,0 +1,23 @@
+{
+  "bundle": {
+    "js": {
+      "limitBytes": 2100000
+    },
+    "css": {
+      "limitBytes": 60000
+    }
+  },
+  "webVitals": {
+    "fcp": {
+      "limitMs": 2500
+    },
+    "tti": {
+      "limitMs": 5000
+    }
+  },
+  "routes": ["/", "/help"],
+  "measurement": {
+    "throttling": "none",
+    "tti": "end of the last main-thread long task observed during a 500ms settle window after load"
+  }
+}

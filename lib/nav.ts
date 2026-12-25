@@ -21,11 +21,13 @@ export interface NavItem {
 /// is never trapped without a way to become a sponsor.
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Dashboard" },
+  { href: "/analytics", label: "Analytics" },
   { href: "/institutions", label: "Institutions" },
   { href: "/sponsor", label: "Fund a grant" },
   { href: "/portfolio", label: "My grants", roles: ["sponsor"] },
   { href: "/institution", label: "Institution", roles: ["institution"] },
   { href: "/admin", label: "Disputes", roles: ["admin"] },
+  { href: "/help", label: "Help" },
 ];
 
 /// The links to show for a set of roles.
@@ -39,9 +41,7 @@ export function visibleNavItems(
   items: readonly NavItem[] = NAV_ITEMS,
 ): NavItem[] {
   if (roles === null) return [...items];
-  return items.filter(
-    (item) => !item.roles || item.roles.some((r) => roles.has(r)),
-  );
+  return items.filter((item) => !item.roles || item.roles.some((r) => roles.has(r)));
 }
 
 export interface RoleSignals {

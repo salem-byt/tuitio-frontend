@@ -1,12 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Grant } from "./api";
-import {
-  NAV_ITEMS,
-  visibleNavItems,
-  deriveRoles,
-  detectRoles,
-  type Role,
-} from "./nav";
+import { NAV_ITEMS, visibleNavItems, deriveRoles, detectRoles, type Role } from "./nav";
 
 const roles = (...r: Role[]) => new Set<Role>(r);
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
@@ -20,12 +14,12 @@ function grant(id: number): Grant {
     beneficiary: "G_BEN",
     institution: "G_INST",
     token: "G_TOKEN",
-    term_amount: 1,
+    term_amount: "1",
     terms_total: 1,
     next_term: 0,
     status: "active",
     created_at: 0,
-    locked_amount: 1,
+    locked_amount: "1",
   };
 }
 
@@ -37,17 +31,21 @@ describe("visibleNavItems", () => {
   it("shows only baseline links for a connected wallet with no role", () => {
     expect(labels(visibleNavItems(roles()))).toEqual([
       "Dashboard",
+      "Analytics",
       "Institutions",
       "Fund a grant",
+      "Help",
     ]);
   });
 
   it("adds the sponsor links for a sponsor", () => {
     expect(labels(visibleNavItems(roles("sponsor")))).toEqual([
       "Dashboard",
+      "Analytics",
       "Institutions",
       "Fund a grant",
       "My grants",
+      "Help",
     ]);
   });
 
@@ -65,11 +63,13 @@ describe("visibleNavItems", () => {
     const seen = labels(visibleNavItems(roles("sponsor", "institution", "admin")));
     expect(seen).toEqual([
       "Dashboard",
+      "Analytics",
       "Institutions",
       "Fund a grant",
       "My grants",
       "Institution",
       "Disputes",
+      "Help",
     ]);
   });
 
@@ -88,21 +88,21 @@ describe("deriveRoles", () => {
   });
 
   it("marks a wallet that has funded at least one grant a sponsor", () => {
-    expect(
-      deriveRoles({ isAdmin: false, isInstitution: false, sponsorGrantCount: 1 }),
-    ).toEqual(roles("sponsor"));
+    expect(deriveRoles({ isAdmin: false, isInstitution: false, sponsorGrantCount: 1 })).toEqual(
+      roles("sponsor"),
+    );
   });
 
   it("does not mark a sponsor when the grant count is zero", () => {
-    expect(
-      deriveRoles({ isAdmin: false, isInstitution: true, sponsorGrantCount: 0 }),
-    ).toEqual(roles("institution"));
+    expect(deriveRoles({ isAdmin: false, isInstitution: true, sponsorGrantCount: 0 })).toEqual(
+      roles("institution"),
+    );
   });
 
   it("combines every matching role", () => {
-    expect(
-      deriveRoles({ isAdmin: true, isInstitution: true, sponsorGrantCount: 3 }),
-    ).toEqual(roles("sponsor", "institution", "admin"));
+    expect(deriveRoles({ isAdmin: true, isInstitution: true, sponsorGrantCount: 3 })).toEqual(
+      roles("sponsor", "institution", "admin"),
+    );
   });
 });
 

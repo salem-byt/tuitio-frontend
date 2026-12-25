@@ -1,181 +1,164 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const addr = (prefix: string) => prefix + "A".repeat(56 - prefix.length);
-const SPONSOR = addr("GSPONSOR");
-const STUDENT = addr("GSTUDENT");
-const SCHOOL = addr("GSCHOOL");
-
-const { institutionsMock, grantsMock, escrowClient, createGrant } = vi.hoisted(() => ({
-  institutionsMock: vi.fn(),
-  grantsMock: vi.fn(),
-  escrowClient: vi.fn(),
+// Fixed, valid test addresses (vi.mock factories run before module constants).
+const { createGrant, escrowClient, SPONSOR, SCHOOL_A, SCHOOL_B, STUDENT } = vi.hoisted(() => ({
   createGrant: vi.fn(),
+  escrowClient: vi.fn(),
+  SPONSOR: "GAXFJ6BVLE3NOPSXUJJVDGNH3VKNGKZTNB7WNNRAPXPUQ4P45A3NCLSV",
+  SCHOOL_A: "GA3UDFTGDDROTTZWOBCE2T2OEKXEYWIHXAJO4C54YYKO3YYA4Y67GNQP",
+  SCHOOL_B: "GA6Y6NF6VQSVYLBCJL63YKGR7RNIMAL3RKURK7BXK44WYIIH5O3OOZ7L",
+  STUDENT: "GCAFNVVY7LAIHHKMOWFKPDFR7WJWMNJ5LVZZNJBKXSY3LS6QFLI6Z22X",
 }));
 
-vi.mock("@/lib/api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/api")>();
-  return {
-    ...actual,
-    api: { institutions: institutionsMock, grants: grantsMock },
-  };
-});
 vi.mock("@/lib/contracts", () => ({ escrowClient }));
 vi.mock("./WalletProvider", () => ({
-  useWallet: () => ({
-    address: SPONSOR,
-    connecting: false,
-    error: null,
-    connect: vi.fn(),
-  }),
-  freighterSigner: vi.fn(() => vi.fn()),
+  useWallet: () => ({ address: SPONSOR, connecting: false, error: null, connect: vi.fn() }),
+  walletSigner: vi.fn(() => vi.fn()),
 }));
 vi.mock("./useTokenMetadata", () => ({
   useTokenMetadata: () => ({ symbol: "XLM", decimals: 7, name: "Stellar Lumens" }),
 }));
+vi.mock("./TxResult", () => ({
+  TxResult: ({ hash }: { hash: string }) => <p>tx {hash}</p>,
+}));
+vi.mock("@/lib/api", () => ({
+  api: {
+    institutions: vi.fn().mockResolvedValue([
+      {
+        address: SCHOOL_A,
+        payout: SCHOOL_A,
+        name: "Alpha College",
+        country: "NG",
+        status: "verified",
+        registered_at: 1,
+      },
+      {
+        address: SCHOOL_B,
+        payout: SCHOOL_B,
+        name: "Beta Institute",
+        country: "KE",
+        status: "verified",
+        registered_at: 1,
+      },
+      {
+        address: "GPENDING",
+        payout: "GPENDING",
+        name: "Pending School",
+        country: "GH",
+        status: "pending",
+        registered_at: 1,
+      },
+    ]),
+    grants: vi.fn().mockResolvedValue([]),
+  },
+}));
 
 import { CreateGrantForm } from "./CreateGrantForm";
-
-function fillForm(container: HTMLElement, values: {
-  beneficiary?: string;
-  amount?: string;
-  terms?: string;
-}) {
-  if (values.beneficiary !== undefined) {
-    fireEvent.change(screen.getByPlaceholderText("G…"), {
-      target: { value: values.beneficiary },
-    });
-  }
-  const numbers = container.querySelectorAll('input[type="number"]');
-  if (values.amount !== undefined) {
-    fireEvent.change(numbers[0], { target: { value: values.amount } });
-  }
-  if (values.terms !== undefined) {
-    fireEvent.change(numbers[1], { target: { value: values.terms } });
-  }
-}
-
-beforeEach(() => {
-  institutionsMock.mockReset().mockResolvedValue([
-    {
-      address: SCHOOL,
-      payout: addr("GPAYOUT"),
-      name: "Example University",
-      country: "NG",
-      status: "verified",
-      registered_at: 1_760_000_000,
-    },
-  ]);
-  grantsMock.mockReset().mockResolvedValue([]);
-  createGrant.mockReset().mockResolvedValue({
-    signAndSend: vi.fn().mockResolvedValue({
-      sendTransactionResponse: { hash: "abc123" },
-    }),
-  });
-  escrowClient.mockReset().mockResolvedValue({ create_grant: createGrant });
-});
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
-describe("CreateGrantForm validation", () => {
-  async function renderForm() {
-    const utils = render(<CreateGrantForm />);
-    await waitFor(() =>
-      expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe(SCHOOL),
-    );
-    return utils;
-  }
+const cont = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+const back = () => fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
-  it("submits a valid grant with exact smallest-unit amounts", async () => {
-    const { container } = await renderForm();
-    fillForm(container, { beneficiary: STUDENT, amount: "50", terms: "3" });
-    fireEvent.submit(container.querySelector("form")!);
-
-    await waitFor(() => expect(createGrant).toHaveBeenCalledOnce());
-    expect(createGrant).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sponsor: SPONSOR,
-        beneficiary: STUDENT,
-        institution: SCHOOL,
-        term_amount: BigInt(500_000_000),
-        terms_total: 3,
-      }),
+describe("CreateGrantForm wizard", () => {
+  it("lists only verified institutions and preselects the first", async () => {
+    render(<CreateGrantForm />);
+    await screen.findByText("Alpha College");
+    expect(screen.getByText("Beta Institute")).toBeTruthy();
+    expect(screen.queryByText("Pending School")).toBeNull();
+    expect((screen.getByRole("radio", { name: /Alpha College/ }) as HTMLInputElement).checked).toBe(
+      true,
     );
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
   });
 
-  it("blocks a zero amount before calling the contract", async () => {
-    const { container } = await renderForm();
-    fillForm(container, { beneficiary: STUDENT, amount: "0", terms: "3" });
-    fireEvent.submit(container.querySelector("form")!);
+  it("validates each step before advancing and keeps data when going back", async () => {
+    render(<CreateGrantForm />);
+    await screen.findByText("Beta Institute");
+    fireEvent.click(screen.getByRole("radio", { name: /Beta Institute/ }));
+    cont();
 
-    await waitFor(() =>
-      expect(screen.getByText(/Amount must be greater than zero/i)).toBeTruthy(),
-    );
-    expect(escrowClient).not.toHaveBeenCalled();
-  });
-
-  it("blocks a negative amount before calling the contract", async () => {
-    const { container } = await renderForm();
-    fillForm(container, { beneficiary: STUDENT, amount: "-10", terms: "3" });
-    fireEvent.submit(container.querySelector("form")!);
-
-    await waitFor(() =>
-      expect(screen.getByText(/Amount must be greater than zero/i)).toBeTruthy(),
-    );
-    expect(escrowClient).not.toHaveBeenCalled();
-  });
-
-  it("blocks zero and negative term counts", async () => {
-    const { container } = await renderForm();
-    fillForm(container, { beneficiary: STUDENT, amount: "50", terms: "0" });
-    fireEvent.submit(container.querySelector("form")!);
-    await waitFor(() =>
-      expect(screen.getByText(/Number of terms must be at least 1/i)).toBeTruthy(),
-    );
-
-    fillForm(container, { terms: "-2" });
-    fireEvent.submit(container.querySelector("form")!);
-    await waitFor(() =>
-      expect(screen.getByText(/Number of terms must be at least 1/i)).toBeTruthy(),
-    );
-    expect(escrowClient).not.toHaveBeenCalled();
-  });
-
-  it("rejects an extremely long or special-character beneficiary address", async () => {
-    const { container } = await renderForm();
-    fillForm(container, {
-      beneficiary: `${STUDENT}<script>alert(1)</script>`,
-      amount: "50",
-      terms: "3",
+    // Step 2: blocked until the beneficiary is valid.
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
+    cont();
+    expect(screen.getByText("Enter the student's Stellar address.")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Student address (beneficiary)"), {
+      target: { value: "GNOTVALID" },
     });
-    fireEvent.submit(container.querySelector("form")!);
+    cont();
+    expect(screen.getByText(/not a valid Stellar address/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Student address (beneficiary)"), {
+      target: { value: STUDENT },
+    });
+    fireEvent.change(screen.getByLabelText("Number of terms"), { target: { value: "4" } });
+    cont();
 
-    await waitFor(() =>
-      expect(screen.getByText(/not a valid Stellar address/i)).toBeTruthy(),
+    // Step 3, then back to step 2 and step 1: nothing is lost.
+    expect(screen.getByText("Step 3 of 4")).toBeTruthy();
+    back();
+    expect((screen.getByLabelText("Student address (beneficiary)") as HTMLInputElement).value).toBe(
+      STUDENT,
     );
-    expect(escrowClient).not.toHaveBeenCalled();
+    expect((screen.getByLabelText("Number of terms") as HTMLInputElement).value).toBe("4");
+    back();
+    expect(
+      (screen.getByRole("radio", { name: /Beta Institute/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+    cont();
+    cont();
 
-    fillForm(container, { beneficiary: "G" + "A".repeat(5000) });
-    fireEvent.submit(container.querySelector("form")!);
-    expect(escrowClient).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Amount per term (XLM)"), { target: { value: "0" } });
+    cont();
+    expect(screen.getByText(/greater than zero/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Amount per term (XLM)"), { target: { value: "25" } });
+    cont();
+
+    // Review shows everything that was entered.
+    expect(screen.getByText("Step 4 of 4")).toBeTruthy();
+    expect(screen.getByText("Beta Institute (KE)")).toBeTruthy();
+    expect(screen.getByText(STUDENT)).toBeTruthy();
+    expect(screen.getByText("100 XLM")).toBeTruthy();
   });
 
-  it("rejects an amount with too many decimal places", async () => {
-    const { container } = await renderForm();
-    fillForm(container, {
+  it("submits the grant from the review step", async () => {
+    escrowClient.mockResolvedValue({ create_grant: createGrant });
+    createGrant.mockResolvedValue({
+      signAndSend: vi.fn().mockResolvedValue({ sendTransactionResponse: { hash: "abc123" } }),
+    });
+    render(<CreateGrantForm />);
+    await screen.findByText("Alpha College");
+    cont();
+    fireEvent.change(screen.getByLabelText("Student address (beneficiary)"), {
+      target: { value: STUDENT },
+    });
+    cont();
+    cont();
+    fireEvent.click(screen.getByRole("button", { name: "Fund grant" }));
+
+    await screen.findByText("tx abc123");
+    expect(createGrant).toHaveBeenCalledWith({
+      sponsor: SPONSOR,
       beneficiary: STUDENT,
-      amount: "1.12345678",
-      terms: "3",
+      institution: SCHOOL_A,
+      token_id: expect.any(String),
+      term_amount: BigInt(50 * 10 ** 7),
+      terms_total: 3,
     });
-    fireEvent.submit(container.querySelector("form")!);
+    expect(screen.getByText("Grant submitted")).toBeTruthy();
+  });
 
-    await waitFor(() =>
-      expect(screen.getByText(/too many decimal places/i)).toBeTruthy(),
-    );
-    expect(escrowClient).not.toHaveBeenCalled();
+  it("lets a completed step be revisited from the progress bar", async () => {
+    render(<CreateGrantForm />);
+    await screen.findByText("Alpha College");
+    cont();
+    await waitFor(() => expect(screen.getByText("Step 2 of 4")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Select institution/ }));
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
   });
 });

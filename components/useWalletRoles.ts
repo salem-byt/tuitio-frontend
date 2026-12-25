@@ -18,32 +18,33 @@ import { detectRoles, type Role } from "@/lib/nav";
 /// the baseline links.
 export function useWalletRoles(): ReadonlySet<Role> | null {
   const { address } = useWallet();
-  const [roles, setRoles] = useState<ReadonlySet<Role> | null>(null);
+  // Remember which address the detected roles belong to. When the connected
+  // address changes, the stored roles are stale until the new detection runs,
+  // so we treat them as "unknown" (null) at render time rather than clearing
+  // state synchronously in the effect (which would cascade renders).
+  const [detectedFor, setDetectedFor] = useState<{
+    address: string;
+    roles: ReadonlySet<Role>;
+  } | null>(null);
 
   useEffect(() => {
+    if (!address) return;
     let cancelled = false;
     // Scheduled rather than run inline so no state update is synchronous with
     // the effect body, matching the other data hooks here.
     const id = setTimeout(() => {
-      if (!address) {
-        if (!cancelled) setRoles(null);
-        return;
-      }
       void detectRoles(address, {
         grants: (filters) => api.grants(filters),
         institution: (a) => api.institution(a),
         isAdmin: async (a) => {
-          const client = await escrowClient(
-            a,
-            freighterSigner(env.networkPassphrase, a),
-          );
+          const client = await escrowClient(a, freighterSigner(env.networkPassphrase, a));
           // get_config is simulated, so this costs nothing and never prompts
           // Freighter to sign.
           const tx = await client.get_config();
           return tx.result.admin === a;
         },
-      }).then((detected) => {
-        if (!cancelled) setRoles(detected);
+      }).then((roles) => {
+        if (!cancelled) setDetectedFor({ address, roles });
       });
     }, 0);
     return () => {
@@ -52,5 +53,6 @@ export function useWalletRoles(): ReadonlySet<Role> | null {
     };
   }, [address]);
 
-  return roles;
+  if (!address) return null;
+  return detectedFor && detectedFor.address === address ? detectedFor.roles : null;
 }

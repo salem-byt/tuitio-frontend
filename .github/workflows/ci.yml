@@ -4,11 +4,132 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# Cancel superseded runs on the same branch to save runner minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   build:
     name: Lint, test and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      # Restore Turbopack's incremental build cache and fetch cache. The key
+      # includes the lockfile and source; restore-keys falls back to the newest
+      # cache for the same lockfile so a one-file edit still gets a warm build.
+      - name: Cache Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('next.config.ts', 'tsconfig.json', 'app/**', 'components/**', 'lib/**', 'public/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: |
+          start=$SECONDS
+          pnpm build
+          echo "Build finished in $((SECONDS - start))s"
+
+      - name: Check bundle size budgets
+        run: |
+          pnpm size
+          pnpm bundle:check
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Measure FCP and TTI
+        run: pnpm perf:measure
+
+      - name: Enforce performance budgets
+        run: pnpm perf:check -- --require-metrics
+
+  # Informational Playwright smoke test of the demo flow (#6). Kept as a
+  # separate job so unrelated PRs never wait on it or fail because of it: it
+  # runs only on manual dispatch or a PR labelled `e2e`, and only when the
+  # repository variable E2E_START_LEDGER is set (the ledger the demo grants were
+  # created at, so the indexer backfills them).
+  e2e:
+    name: Playwright smoke (demo flow)
+    runs-on: ubuntu-latest
+    if: vars.E2E_START_LEDGER != '' && (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e'))
+    timeout-minutes: 30
+    env:
+      E2E_API_URL: http://127.0.0.1:8080
+      START_LEDGER: ${{ vars.E2E_START_LEDGER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Start backend devstack
+        run: |
+          git clone --depth 1 https://github.com/tetedu/tuitio-backend.git /tmp/tuitio-backend
+          cd /tmp/tuitio-backend
+          nohup go run ./cmd/devstack > /tmp/devstack.log 2>&1 &
+          for _ in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/api/stats > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "devstack did not become ready"
+          cat /tmp/devstack.log
+          exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  # Informational Storybook build and Lighthouse CI (#81, #82). Kept as a
+  # separate job, like the e2e smoke, so they never block unrelated PRs: they
+  # run only on manual dispatch or a PR labelled `devtools`.
+  devtools:
+    name: Storybook build and Lighthouse
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'devtools')
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -17,10 +138,6 @@ jobs:
           node-version: "22"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
       - run: pnpm build
       - run: pnpm build-storybook
       - run: pnpm lighthouse

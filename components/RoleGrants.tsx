@@ -7,28 +7,32 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Grant, type Term } from "@/lib/api";
 import { GRANT_STATUS_LABEL, TERM_STATUS_LABEL } from "@/lib/format";
-import {
-  cacheRoleGrants,
-  getCachedRoleGrants,
-} from "@/lib/offlineCache";
+import { cacheRoleGrants, getCachedRoleGrants } from "@/lib/offlineCache";
 import { DisputeWindow } from "./DisputeWindow";
 import { GrantLink } from "./GrantLink";
 import { TokenAmount } from "./TokenAmount";
 import { useTokenMetadata } from "./useTokenMetadata";
+import { t } from "@/lib/i18n";
 
 export interface GrantWithTerms {
   grant: Grant;
   terms: Term[];
 }
 
+/**
+ * Loads grants for the connected sponsor or institution, including terms.
+ *
+ * @param role - Which API filter to apply.
+ * @param address - Connected wallet address; no request runs when null.
+ * @returns `{ rows, error, reload }` where `rows` is null until loaded.
+ */
 export function useRoleGrants(role: "sponsor" | "institution", address: string | null) {
   const [rows, setRows] = useState<GrantWithTerms[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!address) return;
-    const offline =
-      typeof navigator !== "undefined" && navigator.onLine === false;
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     if (offline) {
       const cached = getCachedRoleGrants(role, address);
       if (cached) {
@@ -92,6 +96,13 @@ export function useRoleGrants(role: "sponsor" | "institution", address: string |
   return { rows, error, reload: load };
 }
 
+/**
+ * Card for one grant belonging to the connected sponsor or institution.
+ *
+ * @param props.row - Grant and its terms.
+ * @param props.highlight - Optional predicate marking terms that need attention.
+ * @remarks Uses a `<dl>` for fields; highlighted terms are listed in text.
+ */
 export function GrantCard({
   row,
   highlight,
@@ -120,25 +131,25 @@ export function GrantCard({
 
       <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-neutral-400 sm:grid-cols-4">
         <div>
-          <dt>Per term</dt>
+          <dt>{t("common.perTerm")}</dt>
           <dd className="font-mono text-neutral-200">
             <TokenAmount amount={grant.term_amount} metadata={token} />
           </dd>
         </div>
         <div>
-          <dt>Settled</dt>
+          <dt>{t("grant.settled")}</dt>
           <dd className="font-mono text-neutral-200">
             {grant.next_term}/{grant.terms_total}
           </dd>
         </div>
         <div>
-          <dt>In escrow</dt>
+          <dt>{t("common.inEscrow")}</dt>
           <dd className="font-mono text-neutral-200">
             <TokenAmount amount={grant.locked_amount} metadata={token} />
           </dd>
         </div>
         <div>
-          <dt>Next term</dt>
+          <dt>{t("grant.nextTerm")}</dt>
           <dd className="text-neutral-200">
             {current ? (TERM_STATUS_LABEL[current.status] ?? current.status) : "—"}
           </dd>
@@ -147,9 +158,9 @@ export function GrantCard({
 
       {highlight && terms.some(highlight) && (
         <ul className="mt-3 space-y-1 border-t border-neutral-800 pt-3 text-xs">
-          {terms.filter(highlight).map((t) => (
-            <li key={t.term_index} className="text-amber-300">
-              Term {t.term_index} needs your attention
+          {terms.filter(highlight).map((term) => (
+            <li key={term.term_index} className="text-amber-300">
+              {t("grant.needsAttention", { term: term.term_index })}
             </li>
           ))}
         </ul>

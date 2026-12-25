@@ -8,12 +8,12 @@ const grant: Grant = {
   beneficiary: "GBENEFICIARY7AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   institution: "GINSTITUTION7AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-  term_amount: 50_000_000,
+  term_amount: "50000000",
   terms_total: 4,
   next_term: 1,
   status: "active",
   created_at: 1_760_000_000,
-  locked_amount: 150_000_000,
+  locked_amount: "150000000",
 };
 
 const pending: Term = {

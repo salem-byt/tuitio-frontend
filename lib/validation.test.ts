@@ -8,7 +8,81 @@ import {
   validateAdminAction,
   validateGrantForm,
   validateInstitutionRegistration,
+  decimalPlaces,
+  isValidStellarAddress,
+  isValidStellarContractId,
+  normalizeStellarAddress,
+  parseIntegerInRange,
+  parsePositiveAmount,
+  sanitizeDecimalInput,
+  sanitizeIntegerInput,
+  sanitizeText,
+  stripControlChars,
 } from "./validation";
+
+const VALID_ADDRESS = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
+const VALID_CONTRACT = "CDPGTHO2O7LTURTJF7L7ZZZTZCXPNABAPGVRDMBYIJ737R6O3DOPWJ34";
+
+describe("text sanitization", () => {
+  it("strips C0, DEL, and C1 control characters", () => {
+    expect(stripControlChars("he\u0000llo\u001F\n\t\u007F\u0085")).toBe("hello");
+  });
+
+  it("sanitizes text and applies a length cap", () => {
+    expect(sanitizeText("ab\u0007cd", 3)).toBe("abc");
+    expect(sanitizeText("  keep spaces  ")).toBe("  keep spaces  ");
+  });
+});
+
+describe("Stellar address validation (sanitizers)", () => {
+  it("accepts a valid public key and trims surrounding whitespace", () => {
+    expect(isValidStellarAddress(VALID_ADDRESS)).toBe(true);
+    expect(normalizeStellarAddress(` ${VALID_ADDRESS}\u0000 `)).toBe(VALID_ADDRESS);
+  });
+
+  it("validates contract IDs separately", () => {
+    expect(isValidStellarContractId(VALID_CONTRACT)).toBe(true);
+    expect(isValidStellarContractId(VALID_ADDRESS)).toBe(false);
+  });
+});
+
+describe("numeric sanitization", () => {
+  it("keeps digits and one decimal point, capping token precision", () => {
+    expect(sanitizeDecimalInput("12a.3b4", 2)).toBe("12.34");
+    expect(sanitizeDecimalInput("..5.6", 7)).toBe(".56");
+    expect(sanitizeDecimalInput("-1e3", 7)).toBe("13");
+    expect(sanitizeDecimalInput("7.123", 0)).toBe("7");
+  });
+
+  it("keeps only digits for integer fields and caps length", () => {
+    expect(sanitizeIntegerInput("1a2b3", 2)).toBe("12");
+    expect(sanitizeIntegerInput("\u00001.5", 3)).toBe("15");
+  });
+
+  it("parses only positive amounts inside the accepted format", () => {
+    expect(parsePositiveAmount("50")).toBe(50);
+    expect(parsePositiveAmount("12.5")).toBe(12.5);
+    expect(parsePositiveAmount("0")).toBeNull();
+    expect(parsePositiveAmount("-3")).toBeNull();
+    expect(parsePositiveAmount("1e3")).toBeNull();
+    expect(parsePositiveAmount("abc")).toBeNull();
+    expect(parsePositiveAmount("")).toBeNull();
+  });
+
+  it("counts decimal places for submit-time precision checks", () => {
+    expect(decimalPlaces("50")).toBe(0);
+    expect(decimalPlaces("12.345")).toBe(3);
+  });
+
+  it("parses integer terms only inside the allowed range", () => {
+    expect(parseIntegerInRange("1", 1, 12)).toBe(1);
+    expect(parseIntegerInRange("12", 1, 12)).toBe(12);
+    expect(parseIntegerInRange("0", 1, 12)).toBeNull();
+    expect(parseIntegerInRange("13", 1, 12)).toBeNull();
+    expect(parseIntegerInRange("1.5", 1, 12)).toBeNull();
+    expect(parseIntegerInRange("abc", 1, 12)).toBeNull();
+  });
+});
 
 const addr = (prefix: string) => prefix + "A".repeat(56 - prefix.length);
 const STUDENT = addr("GSTUDENT");
@@ -33,12 +107,10 @@ describe("parseDecimalToSmallest", () => {
   });
 
   it("handles values far above Number.MAX_SAFE_INTEGER exactly", () => {
-    expect(parseDecimalToSmallest("170141183460469231731687303715884105727", 0)).toBe(
-      MAX_I128,
+    expect(parseDecimalToSmallest("170141183460469231731687303715884105727", 0)).toBe(MAX_I128);
+    expect(parseDecimalToSmallest("9007199254740993.1234567", 7)).toBe(
+      BigInt("90071992547409931234567"),
     );
-    expect(
-      parseDecimalToSmallest("9007199254740993.1234567", 7),
-    ).toBe(BigInt("90071992547409931234567"));
   });
 
   it("rejects negatives, exponents, empty input and excess precision", () => {
@@ -96,31 +168,25 @@ describe("validateGrantForm", () => {
 
   it("accepts the exact i128 maximum and rejects one unit above it", () => {
     const max = MAX_I128.toString();
-    expect(
-      validateGrantForm(grant({ termAmount: max, termsTotal: "1", decimals: 0 })).valid,
-    ).toBe(true);
+    expect(validateGrantForm(grant({ termAmount: max, termsTotal: "1", decimals: 0 })).valid).toBe(
+      true,
+    );
 
     const tooBig = (MAX_I128 + BigInt(1)).toString();
-    const result = validateGrantForm(
-      grant({ termAmount: tooBig, termsTotal: "1", decimals: 0 }),
-    );
+    const result = validateGrantForm(grant({ termAmount: tooBig, termsTotal: "1", decimals: 0 }));
     expect(result.valid).toBe(false);
     expect(result.errors.termAmount).toMatch(/maximum supported/i);
   });
 
   it("rejects an extremely long amount that overflows i128", () => {
-    const result = validateGrantForm(
-      grant({ termAmount: "9".repeat(200), decimals: 7 }),
-    );
+    const result = validateGrantForm(grant({ termAmount: "9".repeat(200), decimals: 7 }));
     expect(result.valid).toBe(false);
     expect(result.errors.termAmount).toMatch(/maximum supported/i);
   });
 
   it("rejects a total commitment (amount x terms) above i128", () => {
     const half = (MAX_I128 / BigInt(2) + BigInt(1)).toString();
-    const result = validateGrantForm(
-      grant({ termAmount: half, termsTotal: "2", decimals: 0 }),
-    );
+    const result = validateGrantForm(grant({ termAmount: half, termsTotal: "2", decimals: 0 }));
     expect(result.valid).toBe(false);
     expect(result.errors.termAmount).toMatch(/total commitment/i);
   });
@@ -139,18 +205,15 @@ describe("validateGrantForm", () => {
       expect(result.errors.termsTotal, bad).toBeTruthy();
     }
 
-    expect(validateGrantForm(grant({ termsTotal: String(MAX_TERMS_TOTAL + 1) })).valid).toBe(
-      false,
-    );
-    expect(validateGrantForm(grant({ termsTotal: "99999999999999999999999999999" })).errors
-      .termsTotal).toMatch(/cannot exceed/i);
+    expect(validateGrantForm(grant({ termsTotal: String(MAX_TERMS_TOTAL + 1) })).valid).toBe(false);
+    expect(
+      validateGrantForm(grant({ termsTotal: "99999999999999999999999999999" })).errors.termsTotal,
+    ).toMatch(/cannot exceed/i);
   });
 
   it("accepts the term-count boundaries 1 and 12", () => {
     expect(validateGrantForm(grant({ termsTotal: "1" })).valid).toBe(true);
-    expect(validateGrantForm(grant({ termsTotal: String(MAX_TERMS_TOTAL) })).valid).toBe(
-      true,
-    );
+    expect(validateGrantForm(grant({ termsTotal: String(MAX_TERMS_TOTAL) })).valid).toBe(true);
   });
 
   it("rejects missing, malformed, special-character and very long addresses", () => {
@@ -215,12 +278,12 @@ describe("validateInstitutionRegistration", () => {
         name: "A".repeat(MAX_INSTITUTION_NAME_LENGTH + 1),
       }).errors.name,
     ).toMatch(/characters or fewer/i);
-    expect(
-      validateInstitutionRegistration({ ...base, name: "Bad\u0000Name" }).errors.name,
-    ).toMatch(/invalid characters/i);
-    expect(
-      validateInstitutionRegistration({ ...base, name: "Line\nBreak" }).errors.name,
-    ).toMatch(/invalid characters/i);
+    expect(validateInstitutionRegistration({ ...base, name: "Bad\u0000Name" }).errors.name).toMatch(
+      /invalid characters/i,
+    );
+    expect(validateInstitutionRegistration({ ...base, name: "Line\nBreak" }).errors.name).toMatch(
+      /invalid characters/i,
+    );
   });
 
   it("rejects empty, over-long and control-character countries", () => {
@@ -261,15 +324,15 @@ describe("validateAdminAction", () => {
   });
 
   it("accepts numeric strings from form inputs", () => {
-    expect(validateAdminAction({ grantId: "7", termIndex: "0", release: true })).toMatchObject(
-      { valid: true, grantId: 7, termIndex: 0 },
-    );
+    expect(validateAdminAction({ grantId: "7", termIndex: "0", release: true })).toMatchObject({
+      valid: true,
+      grantId: 7,
+      termIndex: 0,
+    });
   });
 
   it("accepts boundary identifiers 0 and Number.MAX_SAFE_INTEGER", () => {
-    expect(
-      validateAdminAction({ grantId: 0, termIndex: 0, release: false }).valid,
-    ).toBe(true);
+    expect(validateAdminAction({ grantId: 0, termIndex: 0, release: false }).valid).toBe(true);
     expect(
       validateAdminAction({
         grantId: Number.MAX_SAFE_INTEGER,
@@ -280,7 +343,18 @@ describe("validateAdminAction", () => {
   });
 
   it("rejects negative, fractional, NaN and out-of-safe-range identifiers", () => {
-    for (const bad of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, "-1", "1.5", "1e3", "", "abc"]) {
+    for (const bad of [
+      -1,
+      1.5,
+      NaN,
+      Infinity,
+      Number.MAX_SAFE_INTEGER + 1,
+      "-1",
+      "1.5",
+      "1e3",
+      "",
+      "abc",
+    ]) {
       const result = validateAdminAction({ ...base, grantId: bad });
       expect(result.valid, String(bad)).toBe(false);
       expect(result.errors.grantId, String(bad)).toBeTruthy();

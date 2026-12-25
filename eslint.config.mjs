@@ -8,6 +8,20 @@ import prettier from "eslint-config-prettier/flat";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // Every image must go through next/image for optimization and sizing.
+      "@next/next/no-img-element": "error",
+    },
+  },
+  // User-facing text belongs in lib/i18n. A warning rather than an error, so it
+  // does not fail CI for branches written before the catalogue existed.
+  {
+    files: ["app/**/*.tsx", "components/**/*.tsx"],
+    rules: {
+      "react/jsx-no-literals": ["warn", { allowedStrings: ["·", "—", "/", "(", ")"] }],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

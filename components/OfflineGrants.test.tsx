@@ -17,12 +17,12 @@ const grant: Grant = {
   beneficiary: "GSTUDENT",
   institution: "GSCHOOL",
   token: "CTOKEN",
-  term_amount: 10_000_000,
+  term_amount: "10000000",
   terms_total: 4,
   next_term: 1,
   status: "active",
   created_at: 1_700_000_000,
-  locked_amount: 30_000_000,
+  locked_amount: "30000000",
 };
 
 afterEach(() => {
@@ -63,8 +63,6 @@ describe("offline grant viewing (#141)", () => {
 
   it("explains when nothing has been cached yet", async () => {
     render(<OfflineGrants />);
-    await waitFor(() =>
-      expect(screen.getByText(/No grants have been cached/)).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText(/No grants have been cached/)).toBeTruthy());
   });
 });

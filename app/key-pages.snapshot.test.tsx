@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { isValidElement, cloneElement, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { resolveAsync } from "@/test/resolveAsync";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -18,12 +19,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
     beneficiary: "GSTUDENTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     institution: "GSCHOOLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     token: "CTOKEN",
-    term_amount: 10_000_000,
+    term_amount: "10000000",
     terms_total: 4,
     next_term: 1,
     status: "active",
     created_at: NOW - 86_400 * 10,
-    locked_amount: 30_000_000,
+    locked_amount: "30000000",
   };
   const terms = [
     {
@@ -106,44 +107,9 @@ vi.mock("@/lib/token", async (importOriginal) => {
   };
 });
 
-import Dashboard from "./page";
+import Dashboard from "./(dashboard)/page";
 import GrantDetail from "./grants/[id]/page";
 import PortfolioPage from "./portfolio/page";
-
-// Resolves async Server Components into plain elements so the rendered markup
-// can be snapshotted without starting Next.js or a browser.
-async function resolveAsync(node: ReactNode): Promise<{ node: ReactNode; changed: boolean }> {
-  if (Array.isArray(node)) {
-    let changed = false;
-    const children: ReactNode[] = [];
-    for (const child of node) {
-      const resolved = await resolveAsync(child);
-      children.push(resolved.node);
-      changed ||= resolved.changed;
-    }
-    return { node: changed ? children : node, changed };
-  }
-  if (!isValidElement(node)) return { node, changed: false };
-
-  const type = node.type as unknown;
-  if (
-    typeof type === "function" &&
-    (type as { constructor?: { name?: string } }).constructor?.name === "AsyncFunction"
-  ) {
-    const result = await (type as (props: unknown) => Promise<ReactNode>)(node.props);
-    const resolved = await resolveAsync(result);
-    return { node: resolved.node, changed: true };
-  }
-
-  const props = node.props as { children?: ReactNode };
-  if (props.children === undefined) return { node, changed: false };
-  const child = await resolveAsync(props.children);
-  if (!child.changed) return { node, changed: false };
-  return {
-    node: cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, child.node),
-    changed: true,
-  };
-}
 
 async function renderPage(element: ReactNode): Promise<string> {
   const resolved = await resolveAsync(element);

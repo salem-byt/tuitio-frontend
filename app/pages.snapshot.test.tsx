@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
-import {
-  isValidElement,
-  cloneElement,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { isValidElement, cloneElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const addr = (prefix: string) => prefix + "A".repeat(56 - prefix.length);
@@ -81,13 +76,14 @@ vi.mock("@/lib/contracts", () => contractMocks);
 
 vi.mock("@/components/WalletProvider", () => ({
   useWallet: () => wallet,
+  walletSigner: vi.fn(() => vi.fn()),
   freighterSigner: vi.fn(() => vi.fn()),
 }));
 
 // Stateful client components import WalletProvider via a relative path; the
 // alias resolves to the same module id above.
 
-import Dashboard from "./page";
+import Dashboard from "./(dashboard)/page";
 import GrantDetail from "./grants/[id]/page";
 import AdminPage from "./admin/page";
 import InstitutionPage from "./institution/page";
@@ -104,12 +100,12 @@ const grant = {
   beneficiary: STUDENT,
   institution: SCHOOL,
   token: "CTOKEN",
-  term_amount: 10_000_000,
+  term_amount: "10000000",
   terms_total: 4,
   next_term: 1,
   status: "active",
   created_at: NOW - 86_400 * 10,
-  locked_amount: 30_000_000,
+  locked_amount: "30000000",
 };
 
 const terms = [
@@ -170,15 +166,13 @@ const dueTerm = {
   term_index: 1,
   release_after: NOW - 3_600,
   institution: SCHOOL,
-  term_amount: 10_000_000,
+  term_amount: "10000000",
   token: "CTOKEN",
 };
 
 // Resolves async Server Components into plain elements so their markup can be
 // snapshotted without starting Next.js or a browser.
-async function resolveAsync(
-  node: ReactNode,
-): Promise<{ node: ReactNode; changed: boolean }> {
+async function resolveAsync(node: ReactNode): Promise<{ node: ReactNode; changed: boolean }> {
   if (Array.isArray(node)) {
     let changed = false;
     const children: ReactNode[] = [];
@@ -206,11 +200,7 @@ async function resolveAsync(
   const child = await resolveAsync(props.children);
   if (!child.changed) return { node, changed: false };
   return {
-    node: cloneElement(
-      node as ReactElement<{ children?: ReactNode }>,
-      undefined,
-      child.node,
-    ),
+    node: cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, child.node),
     changed: true,
   };
 }
@@ -220,10 +210,7 @@ async function renderPage(element: ReactNode): Promise<string> {
   return renderToStaticMarkup(resolved.node as ReactElement);
 }
 
-async function renderClient(
-  element: ReactNode,
-  ready: string | RegExp,
-): Promise<string> {
+async function renderClient(element: ReactNode, ready: string | RegExp): Promise<string> {
   const { container } = render(<>{element}</>);
   await waitFor(() => {
     const text = container.textContent ?? "";
@@ -237,6 +224,13 @@ async function renderClient(
 }
 
 beforeEach(() => {
+  // Freeze the clock (Date only, so waitFor's real setTimeout still polls) at a
+  // fixed instant. Some stats — e.g. "Avg. grant duration ... or to today" —
+  // measure against the current time, so without this the snapshot drifts by
+  // the hour against wall-clock and can never match on CI.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-24T00:00:00Z"));
+
   // The offline cache persists role grants in localStorage; clear it between
   // tests so a cached result from one case cannot leak into the next and mask
   // the error/empty states the following test is asserting on.
@@ -263,6 +257,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 describe("all page markup snapshots", () => {
@@ -292,19 +287,19 @@ describe("all page markup snapshots", () => {
 
   it("grant detail: throws transient errors and 404s invalid or missing grants", async () => {
     apiMocks.grant.mockRejectedValueOnce(new Error("backend down"));
-    await expect(
-      GrantDetail({ params: Promise.resolve({ id: "7" }) }),
-    ).rejects.toThrow("backend down");
+    await expect(GrantDetail({ params: Promise.resolve({ id: "7" }) })).rejects.toThrow(
+      "backend down",
+    );
 
-    await expect(
-      GrantDetail({ params: Promise.resolve({ id: "not-a-number" }) }),
-    ).rejects.toThrow("notFound");
+    await expect(GrantDetail({ params: Promise.resolve({ id: "not-a-number" }) })).rejects.toThrow(
+      "notFound",
+    );
 
     const { ApiError } = await import("@/lib/api");
     apiMocks.grant.mockRejectedValueOnce(new ApiError(404, "/api/grants/999"));
-    await expect(
-      GrantDetail({ params: Promise.resolve({ id: "999" }) }),
-    ).rejects.toThrow("notFound");
+    await expect(GrantDetail({ params: Promise.resolve({ id: "999" }) })).rejects.toThrow(
+      "notFound",
+    );
   });
 
   it("admin: default disconnected", () => {
@@ -343,22 +338,24 @@ describe("all page markup snapshots", () => {
     contractMocks.escrowClient.mockResolvedValue({
       get_config: vi.fn().mockResolvedValue({ result: { admin: ADMIN } }),
     });
-    expect(
-      await renderClient(<AdminPage />, "No disputes to resolve"),
-    ).toMatchSnapshot();
+    expect(await renderClient(<AdminPage />, "No disputes to resolve")).toMatchSnapshot();
   });
 
   it("admin: disputed terms awaiting resolution", async () => {
     wallet.address = ADMIN;
     apiMocks.terms.mockResolvedValue([
-      { grant_id: 7, term_index: 1, status: "disputed", attested_at: NOW - 3_600, release_after: 0 },
+      {
+        grant_id: 7,
+        term_index: 1,
+        status: "disputed",
+        attested_at: NOW - 3_600,
+        release_after: 0,
+      },
     ]);
     contractMocks.escrowClient.mockResolvedValue({
       get_config: vi.fn().mockResolvedValue({ result: { admin: ADMIN } }),
     });
-    expect(
-      await renderClient(<AdminPage />, "Pay the institution"),
-    ).toMatchSnapshot();
+    expect(await renderClient(<AdminPage />, "Pay the institution")).toMatchSnapshot();
   });
 
   it("institution: default disconnected", () => {
@@ -384,9 +381,7 @@ describe("all page markup snapshots", () => {
   it("institution: registered with attestable terms", async () => {
     wallet.address = SCHOOL;
     apiMocks.terms.mockResolvedValue(pendingTerms);
-    expect(
-      await renderClient(<InstitutionPage />, "Awaiting your attestation"),
-    ).toMatchSnapshot();
+    expect(await renderClient(<InstitutionPage />, "Awaiting your attestation")).toMatchSnapshot();
   });
 
   it("institution: error loading grants", async () => {
@@ -434,9 +429,7 @@ describe("all page markup snapshots", () => {
 
   it("portfolio: populated with an attested term", async () => {
     wallet.address = SPONSOR;
-    expect(
-      await renderClient(<PortfolioPage />, "window closed — releasable"),
-    ).toMatchSnapshot();
+    expect(await renderClient(<PortfolioPage />, "window closed — releasable")).toMatchSnapshot();
   });
 
   it("sponsor: default disconnected", () => {
@@ -445,18 +438,14 @@ describe("all page markup snapshots", () => {
 
   it("sponsor: funding form with verified institutions", async () => {
     wallet.address = SPONSOR;
-    expect(
-      await renderClient(<SponsorPage />, "Example University (NG)"),
-    ).toMatchSnapshot();
+    expect(await renderClient(<SponsorPage />, "Example University (NG)")).toMatchSnapshot();
   });
 
   it("sponsor: empty verified-institution state", async () => {
     wallet.address = SPONSOR;
-    apiMocks.institutions.mockResolvedValue([
-      { ...institution, status: "pending" },
-    ]);
+    apiMocks.institutions.mockResolvedValue([{ ...institution, status: "pending" }]);
     expect(
-      await renderClient(<SponsorPage />, "No verified institutions"),
+      await renderClient(<SponsorPage />, "There are no verified institutions yet"),
     ).toMatchSnapshot();
   });
 
@@ -474,15 +463,11 @@ describe("all page markup snapshots", () => {
 
   it("route error page", () => {
     const error = Object.assign(new Error("boom"), { digest: "abc123" });
-    expect(
-      renderToStaticMarkup(<ErrorPage error={error} retry={() => {}} />),
-    ).toMatchSnapshot();
+    expect(renderToStaticMarkup(<ErrorPage error={error} retry={() => {}} />)).toMatchSnapshot();
   });
 
   it("global error page", () => {
     const error = Object.assign(new Error("boom"), { digest: "xyz789" });
-    expect(
-      renderToStaticMarkup(<GlobalError error={error} retry={() => {}} />),
-    ).toMatchSnapshot();
+    expect(renderToStaticMarkup(<GlobalError error={error} retry={() => {}} />)).toMatchSnapshot();
   });
 });
